@@ -1,0 +1,42 @@
+--- /root/k/r8152/compatibility.h	2026-12-10 22:59:57.723123246 +0530
++++ kenzo-usb/drivers/net/usb/compatibility.h	2026-12-11 00:39:46.848302528 +0530
+@@ -694,4 +694,39 @@
+ 	struct sockaddr ifru_hwaddr;
+ };
+ 
++
++/* kenzo 3.10 backport shims (added for 3.10.108-Escrima build) */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4,7,0)
++#include <linux/netdevice.h>
++#include <linux/compat.h>
++#ifndef netif_trans_update
++static inline void netif_trans_update(struct net_device *dev)
++{
++	struct netdev_queue *txq = netdev_get_tx_queue(dev, 0);
++
++	if (txq->trans_start != jiffies)
++		txq->trans_start = jiffies;
++}
++#endif
++#ifndef in_compat_syscall
++#define in_compat_syscall()	is_compat_task()
++#endif
++#endif
++
++
++/* kenzo 3.10 backport shims: helpers newer than 3.10 used by the vendor driver */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4,7,0)
++#ifndef dev_consume_skb_any
++#define dev_consume_skb_any(skb)	dev_kfree_skb_any(skb)
++#endif
++#ifndef skb_queue_len_lockless
++#define skb_queue_len_lockless(list)	skb_queue_len(list)
++#endif
++#endif
++#if LINUX_VERSION_CODE < KERNEL_VERSION(3,14,0)
++#ifndef strscpy
++#define strscpy(dst, src, n)		strlcpy((dst), (src), (n))
++#endif
++#endif
++
+ #endif /* LINUX_COMPATIBILITY_H */

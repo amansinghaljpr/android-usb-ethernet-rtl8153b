@@ -1,0 +1,24 @@
+--- a/drivers/net/usb/r8152.c	2026-12-10 23:00:03.344593139 +0530
++++ b/drivers/net/usb/r8152.c	2026-12-11 00:39:46.840868360 +0530
+@@ -2163,6 +2163,7 @@
+ 	return __rtl8152_set_mac_address(netdev, p, false);
+ }
+ 
++#ifdef CONFIG_ACPI
+ static int rtl_mapt_read(struct r8152 *tp, char *mac_obj_name,
+ 			 acpi_object_type mac_obj_type, int mac_strlen,
+ 			 struct sockaddr_storage *ss)
+@@ -2227,6 +2228,13 @@
+ 
+ 	return ret;
+ }
++#else
++static int vendor_mac_passthru_addr_read(struct r8152 *tp,
++					 struct sockaddr_storage *ss)
++{
++	return -EOPNOTSUPP;
++}
++#endif /* CONFIG_ACPI (kenzo: arm64 3.10 build has no ACPI) */
+ 
+ static int rtl_hw_ether_addr(struct r8152 *tp, struct sockaddr_storage *ss)
+ {
