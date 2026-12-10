@@ -1,0 +1,3 @@
+<!-- devlog rules: overflow from ISSUES.md (Resolved > 30) and PROGRESS.md (section > 40 lines).
+Entries moved verbatim under a heading naming their source section. Append only. -->
+# Archive
