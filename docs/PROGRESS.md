@@ -15,6 +15,6 @@ The marker below is updated to HEAD at the end of every /devlog run. -->
 - 2026-12-10 4bd74fc TEST untested (no command/result): USB IRQ 690 moved to cpu4-7 (smp_affinity f0): throughput unchanged 212-218 Mbit/s; hypothesis (+10-30%) rejected; reverted to ff
 
 ## Magisk boot module
-- 2026-12-10 4bd74fc FEATURE Magisk module magisk/r8152_rtk (service.sh insmods after boot) installed at /data/adb/modules/r8152_rtk; manual run of service.sh after rmmod re-created eth0 with DHCP IP. Reboot test NOT yet done.
+- 2026-12-10 4bd74fc FEATURE Magisk module magisk/r8152_rtk (service.sh insmods after boot) installed at /data/adb/modules/r8152_rtk; manual run of service.sh after rmmod re-created eth0 with DHCP IP. Reboot test PASSED 2026-12-10 23:50 IST (module loaded at boot, eth0 1000 Mbit/s, DHCP).
 
 <!-- devlog-last-commit: 4bd74fc -->

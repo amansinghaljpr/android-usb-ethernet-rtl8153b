@@ -28,9 +28,9 @@ Details: README.md, docs/PORTING.md.
 
 ## Current state
 Works on X01BD: eth0 up, 1000 Mbit link, DHCP, about 180-220 Mbit/s over USB 2.0.
-Magisk boot-load installed but reboot test not yet done.
+Magisk boot-load installed and reboot-tested (PASS, 2026-12-10 23:50 IST, eth0 up with no manual step).
 
 ## Features
 - Manual insmod gives working eth0: see PROGRESS.md "r8152_rtk driver (X01BD)"
 - Throughput measurements: see PROGRESS.md "Throughput"
-- Magisk boot module (reboot untested): see PROGRESS.md "Magisk boot module"
+- Magisk boot module (reboot tested, PASS): see PROGRESS.md "Magisk boot module"
