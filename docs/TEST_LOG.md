@@ -1,6 +1,6 @@
 # Test log
 
-Purpose: chronological log of every test and observation on 2026-12-10, with command, exact result, verdict and system configuration.
+Purpose: chronological log of every test and observation on 2026-12-10 and 2026-12-11, with command, exact result, verdict and system configuration.
 
 All times IST (+05:30). Times marked "(derived)" are phone boot time (about 22:25:55) plus dmesg uptime, accurate to about a minute. Other times come from the PC clock.
 
@@ -14,6 +14,9 @@ Verdicts: PASS, FAIL, REJECTED (hypothesis disproved), UNTESTED, OBSERVATION.
 | CFG-B | CFG-A plus module `r8152_rtk` (Realtek v2.22.1) loaded by hand with `insmod` |
 | CFG-C | CFG-B loaded by the Magisk module `r8152_rtk` (service.sh) |
 | CFG-PC | Windows 11 Pro laptop on Wi-Fi (192.168.1.8, Ethernet adapter disconnected), WSL Ubuntu 22.04.5, 16 cores |
+| CFG-K1 | Xiaomi Redmi Note 3 (`kenzo`), LineageOS 18.1 unofficial, stock kernel `3.10.108-Escrima-X28-Kamui-LightningBlade-PurpleLightning`, unrooted, `CONFIG_MODULES` off, no USB net drivers |
+| CFG-K2 | `kenzo` RAM-booted (`fastboot boot`) with rebuilt patched kernel (`r8152` v2.22.1 built-in) + stock ramdisk/DTB/cmdline |
+| CFG-K3 | `kenzo` permanently flashed (`fastboot flash boot`) with the identical rebuilt kernel image (`boot_kenzo_usbeth.img`) |
 
 Full details: [ENVIRONMENT.md](ENVIRONMENT.md).
 
@@ -21,7 +24,7 @@ Full details: [ENVIRONMENT.md](ENVIRONMENT.md).
 
 | # | Time | Test / command | Result (as recorded) | Verdict | Config |
 |---|------|----------------|----------------------|---------|--------|
-| T1 | start of session, time not recorded | `adb devices -l`; wireless adb to the old S23 | no devices; connect to 192.168.1.15:5555 timed out (error 10060). Owner said to ignore it and gave wired access (device ASUS_X01BDA). | OBSERVATION | CFG-A |
+| T1 | start of 2026-12-10 session, time not recorded | `adb devices -l`; wireless adb to an earlier target | no devices; earlier wireless target timed out (error 10060). Owner said to ignore it and gave wired access (device ASUS_X01BDA). | OBSERVATION | CFG-A |
 | T2 | not recorded, before 22:38 | `adb tcpip 5555` then `adb connect 192.168.1.3:5555` (phone wlan0 192.168.1.3/24) | connected | PASS | CFG-A |
 | T3 | not recorded | Read `/proc/config.gz` and `pm` features | USB_RTL8152=y (built in, old), USB_NET_AX8817X=y, AX88179_178A=y, CDCETHER=y, NCM=y, RTL8150=y; DM9601, SMSC75xx, SMSC95xx, RNDIS_HOST not set; kernel 4.4.261-perf+; `android.hardware.usb.host` present. Prediction told to the owner: Realtek 815x and ASIX dongles should work. | UNTESTED (prediction, not verified on hardware; later proved wrong for RTL8153B with the built-in driver, see T5) | CFG-A |
 | T4 | not recorded | Check with no dongle | no eth*, no USB device | OBSERVATION | CFG-A |
@@ -102,19 +105,22 @@ Verdict: PASS, no manual step. Note: the module loaded at dmesg uptime 29 s (ser
 
 | Item | State |
 |------|-------|
-| Wired-laptop throughput (real USB 2.0 ceiling, expected about 280-320 Mbit/s) | NOT done |
-| Driver tuning (RX aggregation and similar) | NOT done |
+| Redmi Note 3 (`kenzo`) `iperf3` throughput re-test after permanent flash | **NOT tested** (cold boot, `r8152` v2.22.1, and ~3 s dongle link-up verified in T32–T33; T31 speeds are from the identical RAM-booted image) |
+| Redmi Note 3 audio, camera, GPS, modem on rebuilt kernel | NOT tested |
+| Redmi Note 3 long-run stability, replug, suspend, tuning | NOT tested |
+| Wired-laptop throughput (real USB 2.0 ceiling, expected about 280-320 Mbit/s on ZenFone) | NOT done |
+| Driver tuning (ZenFone T1/T2/T3) | Tested in T23 (2026-12-11), REJECTED against 240 Mbit/s criterion (~+4.6% from phone); baseline kept |
 | Stage 0 CDC-ECM method (`scripts/ecm_bind.sh`) | NEVER RUN |
-| Long-run stability (hours, days) | NOT tested |
+| Long-run stability (hours, days) on ZenFone | NOT tested |
 | Suspend and resume with dongle | NOT tested |
 | Hot-unplug and replug after boot (should work because the module registers a USB driver) | NOT tested |
 | Charging while the dongle is used (single USB port; no OTG-plus-charge hub tested) | NOT tested |
 | Other dongles (ASIX and others) | NOT tested |
-| Other phones (the owner's older phones) | NOT tested |
-| Fastboot or flash path (Stage 2), `fastboot boot` support on this bootloader | NOT attempted; behaviour unknown |
+| Additional phones beyond ZenFone X01BD and Redmi Note 3 | NOT tested |
+| Fastboot or flash path on ZenFone (`Image.gz-dtb` built, never booted) | NOT attempted |
 | Magisk charger-mode behaviour | NOT tested here; an earlier phone project noted Magisk disables itself in charger mode |
 | Android Magisk "safe mode" and the `disable` file | NOT tested |
-| Public repo release and per-kernel binaries | NOT done |
+| Public repo release and per-kernel binaries | Docs prepared for `android-usb-ethernet-rtl8153b`; not yet pushed |
 | Whether Magisk su allows `insmod` under Enforcing | in practice it worked (T15, T22); avc denials were not examined |
 
 Related: [BUGS_AND_FIXES.md](BUGS_AND_FIXES.md), [RESULTS.md](RESULTS.md), [INDEX.md](INDEX.md).
@@ -131,3 +137,31 @@ Setup: phone iperf3 server on eth0 (192.168.1.108), laptop client on Wi-Fi, 8 s 
 | T3 | 192 196 194 | 225 226 226 |
 
 Verdict: REJECTED against the 240 Mbit/s criterion. T2 and T3 give a small, consistent gain from the phone (about +4.6%: 226 vs about 216), no gain to the phone, and noisy results (T2 196-220). All variants sit at about 200-226, which suggests the limit is the laptop Wi-Fi and/or USB 2.0, not the driver. Baseline module restored afterwards. A wired-laptop retest is needed to separate them.
+
+## Redmi Note 3 (kenzo) chronological log (2026-12-11 IST)
+
+| # | Time | Test / command | Result (as recorded) | Verdict | Config |
+|---|------|----------------|----------------------|---------|--------|
+| T24 | ~00:10 | `adb devices -l`; read-only `/proc/config.gz`, `/proc/modules`, `/sys/bus/usb/drivers` | Kernel `3.10.108-Escrima-X28-Kamui-LightningBlade-PurpleLightning`; `uid=2000` (no root); `/proc/modules` absent (`CONFIG_MODULES` off); no USB Ethernet drivers | OBSERVATION (bug B27) | CFG-K1 |
+| T25 | 00:16:44 | `adb reboot bootloader`; `fastboot oem device-info`; `fastboot getvar`; `fastboot reboot` | `Device unlocked: true`, `Device critical unlocked: true`, `product: kenzo`, `secure: yes`; rebooted in ~35 s; wireless adb offline until `adb tcpip 5555` over USB | PASS | CFG-K1 |
+| T26 | ~00:39–00:42 | Build stock and patched `kenzo` kernels in WSL (`driver/kenzo/build_kenzo_usb.sh`) | Stock `Image.gz-dtb` 9,522,744 B (identical release string); patched `Image.gz-dtb` 9,894,075 B (`r8152` v2.22.1 + 3.10 shims, `CONFIG_MODULES=y`, `MODVERSIONS` off); symbols/strings verified | PASS | CFG-PC |
+| T27 | 00:51:38–00:52 | `fastboot boot twrp-3.7.0_9-0-kenzo.img`; `dd` `mmcblk0p21` (boot) and `mmcblk0p22` (recovery) + `sha256sum` | Non-persistent TWRP adb root (`uid=0`); stock boot SHA-256 `9145e5a3...` matched phone and PC | PASS | CFG-K1 |
+| T28 | before 00:57 | `scripts/repack_kenzo_boot.sh` with stock boot + `out/kenzo/patched/Image.gz` | Kept stock ramdisk (823,771 B), cmdline, header, appended DTB (259,627 B); output `boot_kenzo_usbeth.img` 67,108,864 B, SHA-256 `8f7f37e8...` | PASS | CFG-PC |
+| T29 | 00:57:10 | `fastboot boot boot_kenzo_usbeth.img` (RAM only) | `Booting OKAY`, booted in ~28 s; `uname -v` `#2 SMP PREEMPT Fri Dec 11 00:41:54 IST 2026`; `/sys/bus/usb/drivers` has `r8152`, `cdc_ether`, `asix`, `ax88179_178a`, `cdc_ncm`; `/sys/module/r8152/version` `v2.22.1 (2026/06/03)` | PASS | CFG-K2 |
+| T30 | ~01:02 | Plugged RTL8153B dongle via micro-USB OTG; `dmesg`, sysfs, `ping`, `adb connect 192.168.1.108:5555` | `0bda:8153` probed `cdc_ether` (config 2), unregistered, USB reset on `msm_hsusb_host`, `r8152 1-1:1.0 eth0: v2.22.1 (2026/06/03)`, `carrier on` (~3 s), speed 1000, DHCP 192.168.1.108/24; `ping 192.168.1.1` 3/3 avg 1.690 ms; `ping 8.8.8.8` 0% loss avg 12.237 ms; `ip route get 8.8.8.8` via `eth0`; adb over Ethernet OK (Wi-Fi `192.168.1.6` stopped answering reliably while `eth0` was up) | PASS | CFG-K2 |
+| T31 | ~01:05 | `iperf3` (phone server, laptop client on Wi-Fi 866.7 Mbit/s link, 8 s runs) | 4-stream to phone: 87.7, 95.1, 89.3 Mbit/s (~90 Mbit/s); 4-stream from phone (`-R`): 73.7, 74.3, 73.0 Mbit/s (~74 Mbit/s); 1-stream: 65.5 to phone / 62.7 from phone; 0 errors/drops; 540% idle of 600% | PASS (measurement) | CFG-K2 + CFG-PC |
+| T32 | 01:08:51 | `adb reboot bootloader`; `fastboot flash boot boot_kenzo_usbeth.img`; `fastboot reboot` | `Writing 'boot' OKAY` (harmless AVB footer warning); cold boot ~32 s; `uname -v` `#2 SMP PREEMPT Fri Dec 11 00:41:54 IST 2026`; `/sys/module/r8152/version` `v2.22.1 (2026/06/03)`; `adb tcpip 5555` re-enabled over USB | PASS (boot) | CFG-K3 |
+| T33 | 01:13 (uptime ~196–199 s, checked 01:13:20) | Dongle plugged in on permanently flashed kernel; owner verification + `dmesg` check | Owner confirmed working; `dmesg` on flashed build (`#2 Fri Dec 11 00:41:54 IST 2026`): `r8152 1-1:1.0 eth0` patents at 196.3 s, `link is not ready` at 196.3 s, `link becomes ready` at 199.0 s, `carrier on` at 199.05 s (~3 s link up). Unplugged before check; `iperf3` not re-run on flashed kernel. | PASS (link-up) | CFG-K3 |
+| T34 | after flash (dongle out) | Redmi Wi-Fi `iperf3` comparison (2.4 GHz ch 1, 802.11n, RSSI -46, 72 Mbit/s link, 4 streams) | To phone: 39.9, 43.8, 45.0 Mbit/s (~43 Mbit/s); from phone: 40.4, 33.6, 38.6 Mbit/s (~38 Mbit/s) — ~40 Mbit/s overall | PASS (measurement) | CFG-K3 + CFG-PC |
+
+## Redmi Note 3 iperf3 results (T31, T34)
+
+Laptop on Wi-Fi (866.7 Mbit/s link), phone micro-USB 2.0 (`msm_hsusb_host`).
+
+| Interface | Direction | Streams | Runs (Mbit/s) | Typical |
+|-----------|-----------|---------|---------------|---------|
+| Ethernet (`eth0`, T31) | laptop to phone (download) | 4 (`-P 4`) | 87.7, 95.1, 89.3 | ~90 Mbit/s |
+| Ethernet (`eth0`, T31) | phone to laptop (`-P 4 -R`, upload) | 4 (`-P 4`) | 73.7, 74.3, 73.0 | ~74 Mbit/s |
+| Ethernet (`eth0`, T31) | laptop to phone / phone to laptop | 1 | 65.5 / 62.7 | ~64 Mbit/s |
+| Wi-Fi (2.4 GHz 11n, T34) | laptop to phone (download) | 4 (`-P 4`) | 39.9, 43.8, 45.0 | ~43 Mbit/s |
+| Wi-Fi (2.4 GHz 11n, T34) | phone to laptop (`-P 4 -R`, upload) | 4 (`-P 4`) | 40.4, 33.6, 38.6 | ~38 Mbit/s |

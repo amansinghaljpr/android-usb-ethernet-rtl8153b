@@ -1,10 +1,10 @@
 # Environment
 
-Purpose: the full system configuration used on 2026-12-10, quoted from the raw dumps (phone dump 23:49:34 IST, PC dump 23:49:36 IST).
+Purpose: the full system configurations used on 2026-12-10 (ZenFone Max Pro M2) and 2026-12-11 (Redmi Note 3), quoted from the raw dumps.
 
-Times are IST (+05:30). The raw dumps are private and git-ignored; values are quoted here with identifiers removed (phone USB serial, dongle serial and MAC, VPN addresses, build host name, Wi-Fi names).
+Times are IST (+05:30). The raw dumps are private and git-ignored; values are quoted here with identifiers removed (phone USB serials, dongle serial and MAC, build host name, Wi-Fi names).
 
-## 1. Phone
+## 1. Phone 1: ASUS ZenFone Max Pro M2 (X01BD)
 
 | Item | Value | Source |
 |------|-------|--------|
@@ -26,8 +26,6 @@ Times are IST (+05:30). The raw dumps are private and git-ignored; values are qu
 | Slot | `ro.boot.slot_suffix=` (empty, not an A/B device) | phone dump |
 | Phone Wi-Fi address | `wlan0` had 192.168.1.3/24 (wireless adb on port 5555) | session facts |
 | Phone boot | last boot about 22:25:55 (derived from the reboot test) | session facts |
-
-The phone also had an always-on Tailscale adb path from earlier work. Its address is not recorded here.
 
 ### Kernel config (selected, from `/proc/config.gz`; full copy in `configs/x01bd_phone.config`)
 
@@ -130,8 +128,7 @@ The sysfs dump line order was `0bda 8153 480 31fd 140mA 2 1 Realtek ...`. The du
 | Item | Value |
 |------|-------|
 | OS | `Microsoft Windows 11 Pro`, `10.0.26200 N/A Build 26200` (`Microsoft Windows [Version 10.0.26200.9974]`) |
-| Model | `ROG Zephyrus G14 GA402XV_GA402XV` |
-| BIOS | `American Megatrends International, LLC. GA402XV.318, 22/04/2024` |
+| Host role | Laptop (build host and iperf3 test host) |
 | RAM | `Total Physical Memory: 31,971 MB` |
 | Disk note | C: was 93% full (about 35 GB free, per the plan), so the build went to E: |
 | WSL distro | `Ubuntu 22.04.5 LTS`, installed to `E:\WSL\Ubuntu2204` with `wsl --install -d Ubuntu-22.04 --location E:\WSL\Ubuntu2204 --no-launch` |
@@ -190,3 +187,28 @@ Path `/data/adb/modules/r8152_rtk`, files owned root:root, label `u:object_r:sys
 `module.prop` values: `id=r8152_rtk`, `name=RTL8153B USB Ethernet driver (r8152_rtk)`, `version=v2.22.1-x01bd`, `versionCode=1`, `author=android-usb-ethernet contributors`.
 
 Related: [PROJECT_REPORT.md](PROJECT_REPORT.md), [TEST_LOG.md](TEST_LOG.md), [INDEX.md](INDEX.md).
+
+## 7. Phone 2: Xiaomi Redmi Note 3 (`kenzo`, 2026-12-11)
+
+| Item | Value | Source |
+|------|-------|--------|
+| Model / codename | Xiaomi Redmi Note 3 (`kenzo`) | kenzo facts |
+| Platform / tree | `ro.board.platform=msm8952`; kernel tree `msm8956` (Snapdragon 650/652 class) | kenzo facts |
+| RAM | 3 GB class (`MemTotal: 1888596 kB` seen in `top`, 1 GB swap `1048572 kB`) | kenzo facts |
+| ROM | LineageOS 18.1 unofficial (Android 11, build 2021-08-07, `userdebug`, `test-keys`) | kenzo facts |
+| Stock kernel | `3.10.108-Escrima-X28-Kamui-LightningBlade-PurpleLightning` (`#1 SMP PREEMPT Wed Aug 25 11:40:36 IST 2021`, Linaro GCC 6.4.1 2017.11) | kenzo facts |
+| Root / modules | No root (`su` missing, `uid=2000` shell); `/proc/modules` missing (`CONFIG_MODULES` off); no USB Ethernet drivers | kenzo facts |
+| Bootloader | `Device unlocked: true`, `Device critical unlocked: true`, `secure: yes`, `variant: MTP eMMC` | `fastboot oem device-info` |
+| USB host | `msm_hsusb_host` (legacy Qualcomm, 480 Mbit/s high-speed), micro-USB port | kenzo facts |
+| Network (before/after) | Wi-Fi `192.168.1.6` (2.4 GHz 802.11n, ch 1, 72 Mbit/s link); `eth0` `192.168.1.108/24` (DHCP, 1000 Mbit/s link) | kenzo facts |
+
+### Kernel source, toolchain, and outputs (`kenzo`)
+
+| Component | Details |
+|-----------|---------|
+| Kernel source | `AmolAmrit/Escrima_kernel_xiaomi_msm8956`, branch `pie-jackfix`, commit `3428df76160d` (2020-02-25) |
+| Config base | Phone's `/proc/config.gz` + `driver/kenzo/kenzo_usbnet.config` (`CONFIG_MODULES=y`, `USB_USBNET=y`, `USB_NET_CDCETHER=y`, `USB_NET_CDC_NCM=y`, `USB_NET_AX8817X=y`, `USB_NET_AX88179_178A=y`, `USB_RTL8152=y`, `MODVERSIONS` off) |
+| Toolchain | LineageOS GCC 4.9 (`aarch64` + `arm`), host GCC 11.4, `HOSTCFLAGS=-fcommon`, Makefile `CC = $(REAL_CC)` |
+| Patched kernel (`Image.gz-dtb`) | 9,894,075 B (`Image.gz` 9,634,448 B + appended DTB 259,627 B); `uname -v` `#2 SMP PREEMPT Fri Dec 11 00:41:54 IST 2026` |
+| Recovery (RAM-booted only) | Official TWRP `3.7.0_9-0-kenzo` (20,658,176 B, SHA-256 `530387c1...`) |
+| Repacked boot image | `boot_kenzo_usbeth.img`, 67,108,864 B (64 MiB), SHA-256 `8f7f37e8...` (stock ramdisk 823,771 B, stock DTB, stock cmdline) |

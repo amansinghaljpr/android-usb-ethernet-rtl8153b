@@ -1,6 +1,8 @@
 # r8152_rtk tuning plan (USB 2.0 throughput)
 
-Status: three variants built and module-verified. Not yet measured on the phone or the laptop.
+Purpose: hypothesis, patches, and T23 test results for USB 2.0 throughput tuning variants (`T1`, `T2`, `T3`) on ZenFone X01BD.
+
+Status: all three variants built, verified, and **measured on 2026-12-11 (T23 in [TEST_LOG.md](TEST_LOG.md))** — rejected against the 240 Mbit/s criterion (T2/T3 gave ~+4.6% from phone, baseline restored). Wired-laptop retest still pending.
 
 ## Why
 
@@ -43,7 +45,7 @@ Outputs (git-ignored): `out/r8152_rtk_t1.ko`, `out/r8152_rtk_t2.ko`, `out/r8152_
 
 Verified: vermagic `4.4.261-perf+ SMP preempt mod_unload modversions aarch64`, alias `usb:v0BDAp8153` present (3 matches), name `r8152_rtk`, 0 `undefined!` in the three build logs.
 
-## Load and revert on the phone (not yet done)
+## Load and revert on the phone (commands used in T23)
 
 Only one module at a time, same name `r8152_rtk`:
 
@@ -59,7 +61,7 @@ Do not modify `/data/adb/modules/r8152_rtk/` while testing. Test each variant wi
 
 ## Risks and open points
 
-- None of the variants has been measured yet. The expected gains above are estimates from the source, not results.
+- Measured in T23 ([TEST_LOG.md](TEST_LOG.md)): T2/T3 gave ~+4.6% from the phone (226 vs ~216 Mbit/s), no gain to the phone, and failed the >240 Mbit/s criterion; baseline was restored.
 - If all three land within noise of 200 Mbit/s, the limit is outside the driver: the laptop Wi-Fi side or USB 2.0 protocol overhead. A wired laptop test would separate them.
 - `COALESCE_HIGH` is used only on HIGH-speed links; this does not affect USB 3.
 - The 16-bit register cap is 524280 ns; T2 stays below it.

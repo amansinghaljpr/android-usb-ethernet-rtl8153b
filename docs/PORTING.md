@@ -1,5 +1,7 @@
 # Porting to another phone
 
+Purpose: step-by-step instructions to build `r8152_rtk.ko` (module route) or rebuild a kernel (no-module route) for another Android phone.
+
 Goal: build `r8152_rtk.ko` that loads on your phone's kernel. Expect a few hours, mostly the one-time kernel build.
 
 ## Prerequisites
@@ -53,11 +55,17 @@ Goal: build `r8152_rtk.ko` that loads on your phone's kernel. Expect a few hours
    Then plug in the dongle and check `ip addr show eth0` and `dmesg | grep r8152`.
 7. **Make it permanent** with the Magisk module in `magisk/r8152_rtk/`: copy your `.ko` into it, zip it, install it in Magisk.
 
-## If this does not work
+## If this does not work (no module support / CRC mismatch)
 
-- **CONFIG_MODULES=n or forced signatures:** a module cannot be loaded at all. The only way is to build the Realtek driver into the kernel (copy `r8152.c` and `compatibility.h` over `drivers/net/usb/`), rebuild the kernel and flash a new boot image. This can brick the phone. Back up your boot image first, try `fastboot boot` before flashing if your bootloader allows it, and keep a way to restore. Not covered by this repo.
-- **Version or CRC mismatch** that you cannot fix (wrong source, vendor patches not published): same fallback as above.
-- **CDC-ECM alternative.** The dongle has a second USB configuration (CDC-ECM) that the built-in `cdc_ether` driver could run, with no build at all. `scripts/ecm_bind.sh` is an untested attempt: it adds a dynamic ID to `cdc_ether`, switches the dongle to configuration 2 and binds it by hand. Needs a kernel with `cdc_ether` and dynamic IDs with a reference device. Use it as a starting point only.
+If `CONFIG_MODULES` is not set, `CONFIG_MODULE_SIG_FORCE=y` is enabled, or `Module.symvers` CRCs will not match because vendor patches are missing, a `.ko` module cannot load. Use the **kernel rebuild route** instead (demonstrated on the Xiaomi Redmi Note 3 in [KENZO_PORT_PLAN.md](KENZO_PORT_PLAN.md) and [QUICKSTART_KERNEL_FLASH.md](QUICKSTART_KERNEL_FLASH.md)):
+
+1. **Back up stock `boot.img` first** (for unrooted phones with an unlocked bootloader, RAM-boot TWRP via `fastboot boot`, `dd` `/dev/block/bootdevice/by-name/boot`, pull to PC, and verify `sha256sum`). Never wipe `userdata`.
+2. **Replace the in-tree Realtek driver** in the kernel tree: copy `r8152.c` and `compatibility.h` (Realtek v2.22.1) into `drivers/net/usb/`. No driver rename (`r8152_rtk`) is needed when built in.
+3. **Add kernel-version shims if on 3.10–4.6:** for 3.10, apply `driver/kenzo/apply_3_10_shims.py` (`netif_trans_update`, `in_compat_syscall`, `dev_consume_skb_any`, `skb_queue_len_lockless`, `strscpy`, and `#ifdef CONFIG_ACPI` stub for MAC passthrough) and merge a USB-net config fragment like `driver/kenzo/kenzo_usbnet.config` (`CONFIG_USB_USBNET=y`, `CONFIG_USB_RTL8152=y`, etc.). See `driver/kenzo/build_kenzo_usb.sh`.
+4. **Repack with the phone's own DTB, ramdisk, and cmdline:** pass kernel-only `Image.gz` (not the kernel tree's `Image.gz-dtb`) to `magiskboot` (see `scripts/repack_kenzo_boot.sh` for the Redmi Note 3 example and partition-size check).
+5. **Dry-run with `fastboot boot` first** so a bad kernel recovers on reboot. Flash (`fastboot flash boot`) only after RAM-boot and dongle verification succeed.
+
+- **CDC-ECM alternative:** The dongle has a second USB configuration (CDC-ECM) that the built-in `cdc_ether` driver could run, with no build at all. `scripts/ecm_bind.sh` is an untested attempt: it adds a dynamic ID to `cdc_ether`, switches the dongle to configuration 2 and binds it by hand. Needs a kernel with `cdc_ether` and dynamic IDs with a reference device. Use it as a starting point only.
 
 ## Troubleshooting
 

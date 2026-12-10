@@ -89,7 +89,7 @@ Verified in the image:
    `fastboot oem device-info` (look for `Device unlocked: true`). If locked, stop: flashing is out.
 2. Get the stock boot image (root is not available; options, in order of ease):
    a. Official/unofficial LOS 18.1 zip for kenzo: extract `boot.img` (or `payload.bin` -> `boot`). The `eng.nasim.20210807` build is unofficial, not found published; check where the owner got it.
-   b. TWRP (if installed): `adb shell dd if=/dev/block/mmcblk0p21 of=/sdcard/boot.img` (boot = mmcblk0p21 per `/dev/block/bootdevice/by-name/boot -> mmcblk0p21`), then `adb pull`. This needs TWRP, which needs an unlocked bootloader.
+   b. TWRP (installed or booted once via `fastboot boot`, see subsection below): `adb shell dd if=/dev/block/mmcblk0p21 of=/sdcard/boot.img` (boot = mmcblk0p21 per `/dev/block/bootdevice/by-name/boot -> mmcblk0p21`), then `adb pull`. This needs TWRP, which needs an unlocked bootloader.
    c. `fastboot boot` of a recovery is not a pull. Without a), b) or a root shell, the boot image cannot be read from this phone.
    d. Read-only stat: `adb shell "ls -l /dev/block/mmcblk0p21"` (safe).
 3. Unpack the stock image and record the header (no values verified yet). Use `magiskboot unpack boot.img` (or `unpackbootimg`). Keep: ramdisk, stock DTB, cmdline, base, pagesize, offsets.
@@ -99,6 +99,24 @@ Verified in the image:
 5. Dry-run first (writes nothing to the phone): `fastboot boot new-boot.img` (boots once, no flash). Check adb over wifi (`192.168.1.6:5555`) comes back and `ls /sys/bus/usb/drivers` lists `r8152`/`usbnet`.
 6. Only if step 5 works, plug the dongle and check `dmesg | grep r8152` and `ls /sys/class/net`.
 7. Flash only with the owner's OK: `fastboot flash boot new-boot.img`. Keep the stock `boot.img` as a file on the PC first.
+
+### Boot image acquisition via TWRP (fastboot boot, non-persistent)
+
+Use the verified recovery image in `out/kenzo/recovery/twrp-3.7.0_9-0-kenzo.img` (see `out/kenzo/recovery/README.txt`) after confirming the bootloader is unlocked (step 6.1):
+
+1. Boot TWRP once into RAM (non-persistent, does not flash):
+   `fastboot boot out/kenzo/recovery/twrp-3.7.0_9-0-kenzo.img`
+2. In TWRP, open `adb shell`, verify the block symlink (`ls -l /dev/block/bootdevice/by-name/boot`; `mmcblk0p21` is the boot partition), and dump the stock boot image:
+   `dd if=/dev/block/bootdevice/by-name/boot of=/tmp/boot_stock.img`
+3. Pull to the PC and record its checksum:
+   `adb pull /tmp/boot_stock.img out/kenzo/stock_boot_<date>.img`
+   `sha256sum out/kenzo/stock_boot_<date>.img`
+4. Repack with the patched kernel (keeps stock ramdisk, cmdline, and DTB; checks `BOARD_BOOTIMAGE_PARTITION_SIZE=67108864`):
+   `scripts/repack_kenzo_boot.sh out/kenzo/stock_boot_<date>.img out/kenzo/patched/Image.gz out/kenzo/new_boot.img`
+5. Test the repacked image non-persistently:
+   `fastboot boot out/kenzo/new_boot.img`
+
+Fallback if TWRP does not boot on this ROM/firmware, or `adb` in recovery has no root: reboot cleanly back to stock (nothing was flashed) and use the other options in section 6.2 — extract `boot.img` (or `payload.bin` -> `boot`) from the `eng.nasim.20210807` LineageOS 18.1 ROM zip from the owner, or use a compatible root shell / recovery build.
 
 ## 7. Risks and recovery
 

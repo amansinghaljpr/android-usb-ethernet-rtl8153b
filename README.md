@@ -1,74 +1,86 @@
 # Android USB Ethernet Driver (RTL8153B)
 
-Make Realtek RTL8153 USB gigabit Ethernet dongles work on older Android phones whose kernel does not know the newer chip revisions.
+Purpose: patches, build scripts, and guides to get Realtek RTL8153B (`0bda:8153`) USB Ethernet dongles working on older Android kernels.
 
-**Status: works on the ASUS ZenFone Max Pro M2 (X01BD).** Other phones: help wanted (see the table below).
+Older Android phones (3.x and 4.4 kernels) ship an outdated built-in `r8152` driver (`v1.08.3`) that fails on RTL8153B dongles with `Unknown version 0x6010`, or omit USB Ethernet drivers altogether. This repo builds Realtek's vendor `r8152` driver (`v2.22.1`, GPL-2.0) either as a renamed loadable module (`r8152_rtk.ko` via Magisk) or built directly into a rebuilt kernel boot image.
 
-## The problem
+## Works on
 
-Plug a Realtek `0bda:8153` "USB 10/100/1000 LAN" dongle into an old Android kernel (3.x / 4.4) and the built-in `r8152` driver (v1.08.3) says:
+| Phone | SoC | Kernel / ROM | Route | Status |
+|---|---|---|---|---|
+| ASUS ZenFone Max Pro M2 (`X01BD`) | SDM660 | `4.4.261-perf+`, LineageOS 18.1 | Loadable module (`r8152_rtk.ko`) via Magisk | Verified incl. reboot (`eth0` at 1000 Mbit/s, DHCP) |
+| Xiaomi Redmi Note 3 (`kenzo`) | Snapdragon 650 class (`msm8952`/`msm8956`) | `3.10.108` Escrima, LineageOS 18.1 unofficial | Rebuilt kernel (`r8152` v2.22.1 built-in) | Flashed and working: dongle links up in ~3 s on the flashed kernel; speed measured on the identical RAM-booted image |
 
-```
-r8152 ...: Unknown version 0x6010
-r8152 ...: Unknown Device
-```
+## Headline results
 
-No `eth0` appears. Version `0x6010` is the RTL8153B chip. Mainline Linux supports it since v4.13, but the phone kernel never got that code.
+- **ZenFone Max Pro M2 (USB 2.0 port):** ~215 Mbit/s (`iperf3` 4-stream: ~212 Mbit/s down / ~218–219 Mbit/s up; 1-stream: 179 down / 222 up).
+- **Redmi Note 3 (USB 2.0 port):** ~90 Mbit/s down / ~74 Mbit/s up (4-stream; 1-stream: 65.5 down / 62.7 up).
+- **Redmi Note 3 Wi-Fi comparison (2.4 GHz 802.11n):** ~40 Mbit/s (~43 down / ~38 up) — Ethernet is ~2x faster.
+- **Driver tuning (ZenFone):** the best variant gave only about +5% in one direction (226 vs ~216 Mbit/s sending), so the plain driver is kept. See [docs/TUNING_PLAN.md](docs/TUNING_PLAN.md) and [docs/RESULTS.md](docs/RESULTS.md).
 
-## The fix
+## Quick start A: phone with module support (ZenFone route)
 
-Load Realtek's own out-of-tree `r8152` driver (v2.22.1, GPL-2.0) as a separate kernel module named `r8152_rtk`. This repo holds the small patch, the build scripts and a Magisk module wrapper. It does not hold Realtek's source (see `NOTICE.md`).
+For rooted phones with `CONFIG_MODULES=y` and matching kernel source. Full guide: [docs/QUICKSTART_ZENFONE.md](docs/QUICKSTART_ZENFONE.md).
 
-## Quick start
+1. Pull phone config: `adb exec-out "su -c 'zcat /proc/config.gz'" > configs/phone.config`
+2. Build kernel once in WSL/Linux for `Module.symvers`, then build module:
+   `KERNEL_DIR=~/k/kernel OUT_DIR=~/k/kernel/out TOOLCHAIN=~/k SRC_DIR=~/k/r8152 scripts/build_r8152_module.sh`
+3. Test-load manually (`MSYS_NO_PATHCONV=1` on Git Bash):
+   `adb push out/r8152_rtk.ko /data/local/tmp/ && adb shell "su -c 'insmod /data/local/tmp/r8152_rtk.ko'"`
+4. Plug in dongle and verify `eth0`; for boot persistence, copy [magisk/r8152_rtk/](magisk/r8152_rtk/) plus your `r8152_rtk.ko` into `/data/adb/modules/r8152_rtk/` on the phone and reboot (details in the quick-start guide).
 
-You need a rooted phone with Magisk and a kernel that matches the shipped binary exactly (see the table).
+## Quick start B: phone without module support (Redmi route)
 
-Option A: use a release.
-1. Download the Magisk module zip for your kernel from the Releases page.
-2. In Magisk: Modules, Install from storage, pick the zip, reboot.
-3. Plug in the dongle. `eth0` appears and Android uses it automatically.
+For phones with `CONFIG_MODULES` off (or unmatchable CRCs) and an unlocked bootloader. Full guide: [docs/QUICKSTART_KERNEL_FLASH.md](docs/QUICKSTART_KERNEL_FLASH.md).
 
-Option B: build it yourself. See [docs/PORTING.md](docs/PORTING.md).
+1. Pull `/proc/config.gz` (`adb exec-out "zcat /proc/config.gz" > out/kenzo/kenzo_phone.config`) and back up stock `boot.img` via RAM-booted TWRP (`fastboot boot twrp.img`, `dd` `/dev/block/bootdevice/by-name/boot`, record `sha256sum`).
+2. Build patched kernel with `r8152` v2.22.1 built in: `PATCHED=1 driver/kenzo/build_kenzo_usb.sh`
+3. Copy `Image.gz` (kernel only, no DTB) to `out/kenzo/patched/Image.gz` and repack with stock ramdisk, cmdline, and DTB:
+   `scripts/repack_kenzo_boot.sh out/kenzo/stock_boot.img out/kenzo/patched/Image.gz out/kenzo/boot_kenzo_usbeth.img`
+4. Dry-run from RAM first (`fastboot boot out/kenzo/boot_kenzo_usbeth.img`), test dongle, then `fastboot flash boot out/kenzo/boot_kenzo_usbeth.img`.
 
-Quick manual test, without Magisk, as root: `insmod r8152_rtk.ko`, then plug in the dongle.
+## Is my phone a candidate?
 
-## How it works (6 lines)
-
-1. The built-in `r8152` sees the dongle, does not know chip version 0x6010, and gives up with `-ENODEV`.
-2. The kernel then tries other drivers that match the same USB ID.
-3. `r8152_rtk` (Realtek v2.22.1, renamed) matches, knows the chip, and registers `eth0`.
-4. It must be renamed: a second USB driver called `r8152` is refused with `-EBUSY`.
-5. It must be built for your exact kernel (same source, same config), or the kernel refuses to load it.
-6. Android's EthernetService then configures `eth0` by DHCP with no extra work.
-
-Details: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
-
-## Support matrix
-
-| Phone | SoC | Kernel | Android | Dongle | Status |
-|-------|-----|--------|---------|--------|--------|
-| ASUS ZenFone Max Pro M2 (X01BD) | SDM660 | 4.4.261-perf+ | LineageOS 18.1 (Android 11) | `0bda:8153`, RTL8153B | Works |
-| Others | | | | | Help wanted |
-
-Measured speed on the X01BD: about 180-220 Mbit/s (the phone has USB 2.0). See [docs/RESULTS.md](docs/RESULTS.md).
+- [ ] **Dongle ID & symptom:** Realtek `0bda:8153`, and `dmesg` shows `r8152 ...: Unknown version 0x6010` (or no `r8152` driver present).
+- [ ] **Module support:** `zcat /proc/config.gz | grep CONFIG_MODULES` shows `=y` (use Route A) or not set (use Route B).
+- [ ] **USB host support:** `adb shell pm list features | grep android.hardware.usb.host` prints `feature:android.hardware.usb.host`.
+- [ ] **Root / Bootloader:** Magisk root for Route A; unlocked bootloader (`fastboot oem device-info` shows `Device unlocked: true`) for Route B.
 
 ## Safety
 
-- Loading a kernel module can crash the phone. If that happens, one normal reboot recovers it, because nothing loads at boot until you install the Magisk module.
-- A module built for a different kernel is refused by the kernel (`Exec format error`). Do not force it with `insmod -f`.
-- If the Magisk module ever causes trouble, boot to TWRP (or any root shell) and create an empty file `/data/adb/modules/r8152_rtk/disable`. The module then does nothing on the next boot. Magisk safe mode (hold Volume-down during boot) also disables modules.
-- You use this at your own risk. No warranty.
+- **Back up your stock boot image first** (with `sha256sum`) before flashing anything.
+- **Never wipe `userdata`**; only touch the `boot` partition when using Route B.
+- **Always run `fastboot boot <image>` before `fastboot flash boot <image>`** so a bad kernel recovers on a simple reboot.
+- **Rollback:** Route A — create the file `/data/adb/modules/r8152_rtk/disable` (from adb or TWRP) and reboot. Route B — `fastboot flash boot stock_boot.img`.
 
-## Layout
+## Repo layout
 
-- `driver/r8152_rtk.patch`: patch for Realtek r8152 v2.22.1 (rename plus two compatibility shims).
-- `scripts/build_r8152_module.sh`: build the module against a prepared kernel tree.
-- `scripts/extmod_prepare0.mk`: make workaround for arm64 external module builds on 4.4.
-- `scripts/ecm_bind.sh`: untested alternative using CDC-ECM mode (see PORTING.md).
-- `magisk/r8152_rtk/`: Magisk module files (`module.prop`, `service.sh`). `service.sh` waits for boot, then runs `insmod /data/adb/modules/r8152_rtk/r8152_rtk.ko`. Create a `disable` file in the module folder to turn it off.
-- `configs/`: kernel config of the tested phone, as a reference.
-- `docs/`: PORTING, RESULTS, HOW-IT-WORKS.
+```text
+├── configs/
+│   └── x01bd_phone.config          # Reference /proc/config.gz from ZenFone X01BD
+├── driver/
+│   ├── r8152_rtk.patch             # Rename + 4.4 compat shims for Realtek r8152 v2.22.1
+│   ├── kenzo/                      # Redmi Note 3 (3.10) built-in shims, config, build script
+│   └── tuning/                     # T1/T2/T3 throughput experiment patches
+├── magisk/r8152_rtk/               # Magisk module wrapper (module.prop, service.sh)
+├── scripts/
+│   ├── build_r8152_module.sh       # Build r8152_rtk.ko against prepared kernel tree
+│   ├── build_r8152_tuning.sh       # Build T1/T2/T3 tuning variants
+│   ├── ecm_bind.sh                 # Untested Stage 0 CDC-ECM fallback script
+│   ├── extmod_prepare0.mk          # arm64 4.4 M= build workaround
+│   └── repack_kenzo_boot.sh        # magiskboot repack keeping stock DTB/ramdisk/cmdline
+├── docs/                           # Guides, logs, decisions, porting docs (see docs/INDEX.md)
+├── LICENSE                         # GPL-2.0
+└── NOTICE.md                       # Third-party and source-exclusion notice
+```
 
-## License
+## Honest limitations
 
-GPL-2.0. See `LICENSE` and `NOTICE.md`.
+- **USB 2.0 ceiling:** both tested phones have 480 Mbit/s micro-USB ports (gigabit speeds are impossible over USB 2.0).
+- **Exact kernel match required:** a `.ko` or boot image built for one phone/kernel will not work on another.
+- **Tuning gave ~5%:** T2/T3 gave ~4.6% gain from ZenFone (still ~200–226 Mbit/s, laptop was on Wi-Fi; wired-laptop retest pending).
+- **Untested items:** `iperf3` speed test on Redmi after permanent flash (link-up verified after flash; speed numbers are from the identical RAM-booted image); wired-laptop throughput ceiling; long-run stability, suspend/resume, hot-replug after boot, charging while using OTG hub; other dongles/phones; Redmi audio/camera/GPS/modem on rebuilt kernel; `scripts/ecm_bind.sh`.
+
+## License and credits
+
+GPL-2.0. The Realtek `r8152` driver (`v2.22.1`) is copyright Realtek Semiconductor Corp. under GPL-2.0; this repository contains patches, scripts, and documentation only (no Realtek source or prebuilt `.ko` binaries). See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

@@ -1,5 +1,7 @@
 # How it works
 
+Purpose: explains USB probing order, driver renaming, kernel matching, and the two supported integration routes.
+
 ## Probing order
 
 When you plug in the dongle, the USB core offers it to every registered driver whose ID table matches `0bda:8153`.
@@ -31,6 +33,10 @@ So you build against the same source tree and the same `/proc/config.gz` of the 
 - `in_compat_syscall()` shim: mapped to `is_compat_task()` on old kernels.
 
 The build also needs `scripts/extmod_prepare0.mk`: on arm64 4.4 the VDSO prepare step depends on a `prepare0` target that does not exist for external (`M=`) builds, so the file defines an empty one.
+
+## Route B: built-in kernel rebuild (no module support)
+
+When `CONFIG_MODULES` is off (as on the Redmi Note 3 `3.10.108` kernel), Realtek v2.22.1 replaces `drivers/net/usb/r8152.c` and `compatibility.h` directly in the kernel build (no rename needed) with 3.10 shims (`driver/kenzo/`). With `cdc_ether` also built in on `kenzo`, the dongle briefly binds `cdc_ether` (config 2) before `r8152` resets the device to config 1 and registers `eth0`.
 
 ## Alternative: CDC-ECM
 
