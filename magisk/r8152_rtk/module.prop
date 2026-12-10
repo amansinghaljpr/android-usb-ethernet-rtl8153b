@@ -1,0 +1,6 @@
+id=r8152_rtk
+name=RTL8153B USB Ethernet driver (r8152_rtk)
+version=v2.22.1-x01bd
+versionCode=1
+author=android-usb-ethernet contributors
+description=Loads the Realtek r8152 v2.22.1 module so RTL8153B USB LAN dongles (0bda:8153) work. Built for kernel 4.4.261-perf+ (ASUS X01BD).
