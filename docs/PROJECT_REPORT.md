@@ -1,4 +1,4 @@
-# Project report
+# Android USB Ethernet Driver (RTL8153B): project report
 
 Purpose: one detailed account of what was built, how it works, who did what, and where the project stands (state at 2026-12-10, about 23:51 IST).
 

@@ -1,4 +1,4 @@
-# android-usb-ethernet
+# Android USB Ethernet Driver (RTL8153B)
 
 Make Realtek RTL8153 USB gigabit Ethernet dongles work on older Android phones whose kernel does not know the newer chip revisions.
 

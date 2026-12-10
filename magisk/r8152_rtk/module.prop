@@ -1,5 +1,5 @@
 id=r8152_rtk
-name=RTL8153B USB Ethernet driver (r8152_rtk)
+name=Android USB Ethernet Driver (RTL8153B)
 version=v2.22.1-x01bd
 versionCode=1
 author=android-usb-ethernet contributors
