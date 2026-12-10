@@ -118,3 +118,16 @@ Verdict: PASS, no manual step. Note: the module loaded at dmesg uptime 29 s (ser
 | Whether Magisk su allows `insmod` under Enforcing | in practice it worked (T15, T22); avc denials were not examined |
 
 Related: [BUGS_AND_FIXES.md](BUGS_AND_FIXES.md), [RESULTS.md](RESULTS.md), [INDEX.md](INDEX.md).
+
+## T23: Driver tuning variants (2026-12-11, 00:20-00:25 IST)
+Hypothesis: a longer RX aggregation timeout (T2: COALESCE_HIGH 250000 to 500000, TX agg_buf_sz 16384 to 32768) raises throughput 5-15% from the ~215 Mbit/s baseline. Win criterion: clearly above 240 Mbit/s. T1 (more URBs, expected 0-3%) and T3 (T1+T2+EEE/ALDPS off, expected about 0 for throughput) were also run.
+Setup: phone iperf3 server on eth0 (192.168.1.108), laptop client on Wi-Fi, 8 s runs, 4 parallel streams, 3 runs per direction, module swapped with `rmmod r8152_rtk` and `insmod` (module name stays r8152_rtk). Laptop Wi-Fi still in the path (not wired).
+
+| Variant | To phone (Mbit/s) | From phone (Mbit/s) |
+|---|---|---|
+| baseline | 198 202 208 | 219 217 213 |
+| T1 | 196 205 206 | 217 216 214 |
+| T2 | 220 212 196 | 226 226 226 |
+| T3 | 192 196 194 | 225 226 226 |
+
+Verdict: REJECTED against the 240 Mbit/s criterion. T2 and T3 give a small, consistent gain from the phone (about +4.6%: 226 vs about 216), no gain to the phone, and noisy results (T2 196-220). All variants sit at about 200-226, which suggests the limit is the laptop Wi-Fi and/or USB 2.0, not the driver. Baseline module restored afterwards. A wired-laptop retest is needed to separate them.

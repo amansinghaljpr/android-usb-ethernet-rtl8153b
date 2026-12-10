@@ -1,0 +1,18 @@
+--- a/r8152.c
++++ b/r8152.c
+@@ -809,8 +809,8 @@
+ #define is_speed_2500(_speed)	(((_speed) & (_2500bps | LINK_STATUS)) == (_2500bps | LINK_STATUS))
+ #define is_flow_control(_speed)	(((_speed) & (_tx_flow | _rx_flow)) == (_tx_flow | _rx_flow))
+ 
+-#define RTL8152_MAX_TX		4
+-#define RTL8152_MAX_RX		10
++#define RTL8152_MAX_TX		8
++#define RTL8152_MAX_RX		16
+ #define INTBUFSIZE		2
+ 
+ #define RTL8152_RX_MAX_PENDING	4096
+@@ -34906,3 +34906,4 @@
+ MODULE_DESCRIPTION(DRIVER_DESC);
+ MODULE_LICENSE("GPL");
+ MODULE_VERSION(DRIVER_VERSION);
++MODULE_INFO(name, MODULENAME);

@@ -1,0 +1,63 @@
+--- a/r8152.c
++++ b/r8152.c
+@@ -613,7 +613,7 @@
+ 
+ /* USB_RX_EARLY_TIMEOUT */
+ #define COALESCE_SUPER		 85000U
+-#define COALESCE_HIGH		250000U
++#define COALESCE_HIGH		500000U
+ #define COALESCE_SLOW		524280U
+ 
+ /* USB_WDT1_CTRL */
+@@ -809,8 +809,8 @@
+ #define is_speed_2500(_speed)	(((_speed) & (_2500bps | LINK_STATUS)) == (_2500bps | LINK_STATUS))
+ #define is_flow_control(_speed)	(((_speed) & (_tx_flow | _rx_flow)) == (_tx_flow | _rx_flow))
+ 
+-#define RTL8152_MAX_TX		4
+-#define RTL8152_MAX_RX		10
++#define RTL8152_MAX_TX		8
++#define RTL8152_MAX_RX		16
+ #define INTBUFSIZE		2
+ 
+ #define RTL8152_RX_MAX_PENDING	4096
+@@ -1161,7 +1161,7 @@
+  * The RTL chips use a 64 element hash table based on the Ethernet CRC.
+  */
+ static const int multicast_filter_limit = 32;
+-static unsigned int agg_buf_sz = 16384;
++static unsigned int agg_buf_sz = 32768;
+ 
+ #define RTL_LIMITED_TSO_SIZE	(size_to_mtu(agg_buf_sz) - tp->tx_desc.size)
+ 
+@@ -12140,7 +12140,7 @@
+ 	ret = r8153b_mcu_spdown_en(tp, false);
+ 	if (ret < 0)
+ 		goto out;
+-	ret = r8153_aldps_en(tp, true);
++	ret = r8153_aldps_en(tp, false);
+ 	if (ret < 0)
+ 		goto out;
+ //	ret = r8153_u2p3en(tp, true);
+@@ -31178,6 +31178,8 @@
+ 	struct net_device *netdev = tp->netdev;
+ 	int ret = 0;
+ 
++	return -EBUSY;
++
+ 	if (!tp->rtl_ops.autosuspend_en)
+ 		return -EBUSY;
+ 
+@@ -33228,7 +33230,7 @@
+ 		ops->phy_read		= r8152_phy_read;
+ 		ops->phy_write		= r8152_phy_write;
+ 		tp->rx_buf_sz		= 32 * 1024;
+-		tp->eee_en		= true;
++		tp->eee_en		= false;
+ 		tp->eee_adv		= MDIO_EEE_1000T | MDIO_EEE_100TX;
+ 		r8152_desc_init(tp);
+ 		break;
+@@ -34906,3 +34908,4 @@
+ MODULE_DESCRIPTION(DRIVER_DESC);
+ MODULE_LICENSE("GPL");
+ MODULE_VERSION(DRIVER_VERSION);
++MODULE_INFO(name, MODULENAME);

@@ -1,0 +1,25 @@
+--- a/r8152.c
++++ b/r8152.c
+@@ -613,7 +613,7 @@
+ 
+ /* USB_RX_EARLY_TIMEOUT */
+ #define COALESCE_SUPER		 85000U
+-#define COALESCE_HIGH		250000U
++#define COALESCE_HIGH		500000U
+ #define COALESCE_SLOW		524280U
+ 
+ /* USB_WDT1_CTRL */
+@@ -1161,7 +1161,7 @@
+  * The RTL chips use a 64 element hash table based on the Ethernet CRC.
+  */
+ static const int multicast_filter_limit = 32;
+-static unsigned int agg_buf_sz = 16384;
++static unsigned int agg_buf_sz = 32768;
+ 
+ #define RTL_LIMITED_TSO_SIZE	(size_to_mtu(agg_buf_sz) - tp->tx_desc.size)
+ 
+@@ -34906,3 +34906,4 @@
+ MODULE_DESCRIPTION(DRIVER_DESC);
+ MODULE_LICENSE("GPL");
+ MODULE_VERSION(DRIVER_VERSION);
++MODULE_INFO(name, MODULENAME);
