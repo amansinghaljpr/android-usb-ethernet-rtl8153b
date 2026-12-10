@@ -1,0 +1,54 @@
+diff --git a/Makefile b/Makefile
+index f2a1c07..aed9e7f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -5,7 +5,8 @@
+ CONFIG_CTAP_SHORT = ON
+ 
+ ifneq ($(KERNELRELEASE),)
+-	obj-m	 := r8152.o
++	obj-m := r8152_rtk.o
++	r8152_rtk-objs := r8152.o
+ #	ccflags-y += -DRTL8152_S5_WOL
+ #	ccflags-y += -DRTL8152_DEBUG
+ 
+diff --git a/compatibility.h b/compatibility.h
+index d0cdd81..4d71e0a 100644
+--- a/compatibility.h
++++ b/compatibility.h
+@@ -694,4 +694,22 @@ struct rtltool_cmd {
+ 	struct sockaddr ifru_hwaddr;
+ };
+ 
++/* Android 4.4 backport shims (r8152_rtk) */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4,7,0)
++#include <linux/netdevice.h>
++#include <linux/compat.h>
++#ifndef netif_trans_update
++static inline void netif_trans_update(struct net_device *dev)
++{
++	struct netdev_queue *txq = netdev_get_tx_queue(dev, 0);
++
++	if (txq->trans_start != jiffies)
++		txq->trans_start = jiffies;
++}
++#endif
++#ifndef in_compat_syscall
++#define in_compat_syscall()	is_compat_task()
++#endif
++#endif
++
+ #endif /* LINUX_COMPATIBILITY_H */
+diff --git a/r8152.c b/r8152.c
+index 3985bfc..4feda0d 100644
+--- a/r8152.c
++++ b/r8152.c
+@@ -46,7 +46,7 @@
+ #define DRIVER_VERSION "v2.22.1"DRIVER_SUFFIX" (2026/06/03)"
+ #define DRIVER_AUTHOR "Realtek nic sw <nic_swsd@realtek.com>"
+ #define DRIVER_DESC "Realtek RTL8152/RTL8153 Based USB Ethernet Adapters"
+-#define MODULENAME "r8152"
++#define MODULENAME "r8152_rtk"
+ 
+ #define PATENTS		"This product is covered by one or more of the " \
+ 			"following patents:\n" \
